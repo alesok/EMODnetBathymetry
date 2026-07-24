@@ -136,6 +136,8 @@ Arguments:
 Keyword arguments:
     i_start, j_start - optional starting indices for the main ocean basin. If missing,
         defaults to the center of `h`.
+        Note: the Y index `j_start` follows the raster row order and is directed
+        from north to south (i.e. `j = 1` corresponds to the northernmost row).
     water_threshold - threshold for determining wet cells (default: -0.01).
     land_level - value to assign to isolated water bodies (default: 0.0).
 """
@@ -369,7 +371,7 @@ function write_asc(path::String, r::Raster)
         println(f, "cellsize ", cellsize)
         println(f, "nodata_value ", nodata_value)
 
-        for j = 1:ny # Y[1] is a nothern edge of the rastere
+        for j = 1:ny # Y[1] is a nothern edge of the raster
             for i = 1:nx
                 v = data[i, j]
                 if isnan(v)
