@@ -1,0 +1,19 @@
+include("../src/EMODnetBathymetry.jl")
+using .EMODnetBathymetry
+
+# Western Baltic
+r = prepare_bathymetry(
+    9.3497,
+    17.8584,
+    53.8523,
+    57.7458;
+    res=0.00104166667, # actual cellsize of EMODnet bathymetry
+    unit=:degree,
+    λ_start=13.69,
+    φ_start=54.94,
+    outfile="output/western_baltic_degree.tif",
+    workdir="output",
+    land_level=NaN, # to combine with the Google map on QGIS
+)
+
+println("done")

@@ -1,71 +1,61 @@
 # EMODnetBathymetry
 
-A small Julia module for downloading and preparing EMODnet bathymetry data as GeoTIFF and ESRI .asc format.
+Small Julia utilities to download and prepare EMODnet bathymetry as GeoTIFF
+and ESRI ASCII Grid files.
 
-## Overview
+## What it provides
 
-The module exports:
+- `prepare_bathymetry(λ1, λ2, φ1, φ2; ...)`
+  - Download tiled EMODnet coverage, resample, clamp shallow depths, remove
+    isolated inland water bodies, smooth, and write GeoTIFF + `.asc`.
+- `download_emodnet(...)`, `download_emodnet_tiled(...)`
+  - Low-level WCS `GetCoverage` downloader and a tiled downloader+merge.
+- `remove_isolated_water!(h; ...)`
+  - Flood-fill from a starting ocean cell and set disconnected wet regions to
+    a land value (in-place). Note: `j_start` (the Y index) is in raster row
+    order and runs north → south (`j = 1` is the northernmost row).
+- `smooth_bathymetry!(h; ...)` — in-place Tukey-style smoothing that preserves
+  land cells.
+- `write_asc(path, r::Raster)` — write an ESRI ASCII Grid from a `Raster`.
 
-- `prepare_bathymetry(λ1, λ2, φ1, φ2; outfile, res, h_min, smooth_iter, land_level)`
-  - Downloads EMODnet bathymetry for a longitude/latitude bounding box.
-  - Resamples and normalizes shallow depths.
-  - Removes isolated inland water bodies.
-  - Smooths the bathymetry and writes the final GeoTIFF to `outfile`.
+## Examples
 
-- `download_emodnet(λ1, λ2, φ1, φ2; outfile, connect_timeout, read_idle_timeout)`
-  - Downloads a WCS `GetCoverage` result from EMODnet for the requested bounding box.
-  - Writes the raw TIFF to `outfile` and removes partial output on failure.
+There are runnable examples under the `examples/` directory. They are kept
+separate from the package source, so they can be executed directly. Current
+examples:
 
-- `download_emodnet_tiled(λ1, λ2, φ1, φ2; Δλ, Δφ, outfile, workdir)`
-  - Downloads the requested box in tiles and merges them into a single GeoTIFF.
+- [examples/prepare_tvaren_examples.jl](examples/prepare_tvaren_examples.jl)
+  — Tvären area examples. This file contains two runs: a degree-based run
+  (`res = 0.000520835`) and a `:meter`-resolution run (`res = 30.0`). 
+- [examples/prepare_western_baltic_example.jl](examples/prepare_western_baltic_example.jl)
+  — Western Baltic example.
 
-- `remove_isolated_water!(h::Array{T,2}; i_start=missing, j_start=missing)`
-  - Flood-fills from a starting ocean cell and converts disconnected wet regions to land.
-  - Wet cells are defined by `h < -0.01`.
+Run an example with:
 
-- `smooth_bathymetry!(h::Array{T,2}; land_value=0, n_iter=1)`
-  - Applies an in-place smoothing filter to wet bathymetry cells.
-  - Preserves land cells by excluding values `>= land_value`.
-
-- `write_asc(outfile, raster)`
-  - Writes an ASCII grid copy of a raster.
-
-## Example
-
-```julia
-using EMODnetBathymetry
-
-prepare_bathymetry(
-    17.3814,
-    17.4784,
-    58.7261,
-    58.7965;
-    outfile = "tvaren_ready.tif",
-    res = (0.000520835, 0.0002604175),
-    h_min = -1.0,
-    smooth_iter = 5,
-    land_level = 0.0,
-)
+```bash
+julia --project=. examples/prepare_western_baltic_example.jl
 ```
 
-## Notes
+or run the Tvären examples:
 
-- The module depends on `HTTP`, `Rasters`, and `ArchGDAL`.
-- `ArchGDAL` must be imported to satisfy `Rasters` backend requirements.
-- `prepare_bathymetry` writes the final raster to disk and returns `nothing`.
-- `download_emodnet` uses a safe file stream and removes partial output on failure.
+```bash
+julia --project=. examples/prepare_tvaren_examples.jl
+```
 
-## Installing dependencies
+Note: examples download data from EMODnet and may take time or bandwidth.
 
-Use Julia's package manager in the project environment:
+## Install and setup
+
+Activate the project and install dependencies:
 
 ```julia
 using Pkg
 Pkg.instantiate()
 ```
 
-This will install the dependencies listed in `Project.toml`.
+This installs the packages listed in `Project.toml`.
 
-## License
+## Contact
 
-No license is specified in this repository. Add a license file if you want to make reuse terms explicit.
+Author: Alexander Sokolov <alexander.sokolov@su.se>
+
