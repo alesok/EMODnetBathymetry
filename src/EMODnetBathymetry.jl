@@ -64,6 +64,26 @@ function download_emodnet(
     return outfile
 end
 
+"""
+    download_emodnet_tiled(λ1, λ2, φ1, φ2; Δλ=2.0, Δφ=2.0, outfile="bathymetry.tif", workdir=mktempdir())
+
+Download EMODnet bathymetry data over a rectangular geographic region by splitting
+requests into tiles and merging the results.
+
+Arguments:
+    λ1, λ2 - longitude bounds of the requested region.
+    φ1, φ2 - latitude bounds of the requested region.
+
+Keyword arguments:
+    Δλ - tile width in degrees of longitude (default: 2.0).
+    Δφ - tile height in degrees of latitude (default: 2.0).
+    outfile - output filename for the merged GeoTIFF (default: "bathymetry.tif").
+    workdir - temporary directory used to store intermediate tiles.
+
+The function downloads tiled bathymetry coverage for each subregion, merges the
+tiles into a single raster, writes the merged result to `outfile`, and removes
+temporary tile files.
+"""
 function download_emodnet_tiled(
     λ1::Real,
     λ2::Real,
@@ -76,67 +96,60 @@ function download_emodnet_tiled(
 )
     λ_edges = collect(λ1:Δλ:λ2)
     φ_edges = collect(φ1:Δφ:φ2)
-
     # make sure final edge reaches the boundary
     λ_edges[end] != λ2 && push!(λ_edges, λ2)
     φ_edges[end] != φ2 && push!(φ_edges, φ2)
 
+    tiles = Raster[]
     tile_files = String[]
     for i in eachindex(λ_edges[1:(end-1)]), j in eachindex(φ_edges[1:(end-1)])
         filename = joinpath(workdir, "tile_$(i)_$(j).tif")
-        download_emodnet(
-            λ_edges[i],
-            λ_edges[i+1],
-            φ_edges[j],
-            φ_edges[j+1];
-            outfile=filename,
-        )
+        download_emodnet(λ_edges[i], λ_edges[i+1], φ_edges[j], φ_edges[j+1]; outfile=filename)
         push!(tile_files, filename)
+        push!(tiles, Raster(filename))
     end
-
-    # Load rasters
-    tiles = Raster[]
-    for f in tile_files
-        push!(tiles, Raster(f))
-    end
-
-    # Merge
     merged = mosaic(first, tiles...)
-
     write(outfile, merged)
-
     # Remove temporary tile files
     for f in tile_files
-        rm(f)
+        isfile(f) && rm(f)
     end
-
-    return outfile
+    return nothing
 end
 
 """
-    remove_isolated_water!(h::Array{T,2}; i_start=missing, j_start=missing) where {T<:Real}
+    remove_isolated_water!(h::Array{T,2}; i_start=missing, j_start=missing, 
+                           water_threshold=-0.01, land_level=0.0) where {T<:Real}
 
 Performs a flood-fill starting from a specified ocean cell and converts any wet
 cells not connected to the main basin into land. Isolated inland water bodies
-are filled by setting their values to the land level (0.0). Wet cells are
-considered those with h < -0.01, and land cells those with h >= -0.01.
+are filled by setting their values to the land level. Wet cells are
+considered those with h < water_threshold, and land cells those with h >= water_threshold.
 
+This function modifies `h` in-place.
+
+Arguments:
+    h - 2D array of bathymetry (depth/elevation) values to be processed. The
+        array is modified in-place: isolated wet cells will be set to
+        `land_level`.
 
 Keyword arguments:
     i_start, j_start - optional starting indices for the main ocean basin. If missing,
         defaults to the center of `h`.
+    water_threshold - threshold for determining wet cells (default: -0.01).
+    land_level - value to assign to isolated water bodies (default: 0.0).
 """
 function remove_isolated_water!(
     h::Array{T,2};
     i_start=missing,
     j_start=missing,
+    water_threshold=-0.01,
+    land_level=0.0,
 ) where {T<:Real}
 
     UNVISITED = Int8(-1)
     DRY = Int8(0)
     WET = Int8(1)
-    WATER_THRESHOLD = -0.01
-    LAND_LEVEL = 0.0
 
     nx, ny = size(h)
     i_start = coalesce(i_start, nx ÷ 2 + 1)
@@ -148,30 +161,26 @@ function remove_isolated_water!(
     end
 
     # Check that starting point is actually wet
-    if h[i_start, j_start] >= WATER_THRESHOLD
+    if h[i_start, j_start] >= water_threshold
         error(
             "Starting cell (i=$i_start, j=$j_start) is not wet! " *
             "h = $(h[i_start, j_start]). Please choose a cell in the main ocean basin.",
         )
     end
 
-    # Create mask and start flood-fill
     mask = fill(UNVISITED, nx, ny)
-
-    # Iterative DFS
+    # Iterative flood-fill (stack-based)
     stack = [(i_start, j_start)]
     mask[i_start, j_start] = WET
 
     directions = [(0, 1), (0, -1), (1, 0), (-1, 0)]
-
     while !isempty(stack)
         i, j = pop!(stack)
-
         if mask[i, j] == WET
             for (di, dj) in directions
                 ni, nj = i + di, j + dj
                 if 1 <= ni <= nx && 1 <= nj <= ny && mask[ni, nj] == UNVISITED
-                    if h[ni, nj] < WATER_THRESHOLD
+                    if h[ni, nj] < water_threshold
                         mask[ni, nj] = WET
                         push!(stack, (ni, nj))
                     else
@@ -183,11 +192,7 @@ function remove_isolated_water!(
     end
 
     # Set isolated water bodies to land
-    for i = 1:nx, j = 1:ny
-        if mask[i, j] != WET
-            h[i, j] = LAND_LEVEL
-        end
-    end
+    h[mask .!= WET] .= land_level
     return nothing
 end
 
@@ -216,7 +221,6 @@ function smooth_bathymetry!(
 ) where {T<:Real}
 
     nx, ny = size(h)
-
     # Four cardinal neighbours and four diagonal neighbours
     cardinal = ((-1, 0), (1, 0), (0, -1), (0, 1))
     diagonal = ((-1, -1), (-1, 1), (1, -1), (1, 1))
@@ -224,18 +228,12 @@ function smooth_bathymetry!(
     wc = T(0.13)   # cardinal weight
     wd = T(0.05)   # diagonal weight
     w0 = T(0.28)   # centre weight
-    h_temp = similar(h)
+    h_temp = copy(h)
     for iter = 1:n_iter
-        copy!(h_temp, h)
-
-        # First pass: compute smoothed values
         for i = 2:(nx-1), j = 2:(ny-1)
             if h[i, j] < land_value
-                sum_card = zero(T)
-                sum_diag = zero(T)
-                ncard = 0
-                ndiag = 0
-
+                sum_card, sum_diag = zero(T), zero(T)
+                ncard, ndiag = 0, 0
                 # Cardinal neighbours
                 for (di, dj) in cardinal
                     val = h[i+di, j+dj]
@@ -244,7 +242,6 @@ function smooth_bathymetry!(
                         ncard += 1
                     end
                 end
-
                 # Diagonal neighbours
                 for (di, dj) in diagonal
                     val = h[i+di, j+dj]
@@ -253,7 +250,6 @@ function smooth_bathymetry!(
                         ndiag += 1
                     end
                 end
-
                 # Missing neighbours increase the centre weight
                 center_weight = w0 + wc*(4 - ncard) + wd*(4 - ndiag)
                 h_temp[i, j] = center_weight*h[i, j] + wc*sum_card + wd*sum_diag
@@ -278,11 +274,13 @@ Keyword arguments:
     res         - output resolution in projection units (degrees for :degree,
                   meters for :meter)
     unit        - output coordinate units, either :degree or :meter
-    h_min       - minimum depth threshold for shallow-water normalization
+    h_min       - shallow-water depth clamp threshold. Values shallower than h_min/2
+                  are set to land_level, and values between h_min and h_min/2 are set to h_min.
     λ_start     - optional longitude start coordinate for isolated water removal
     φ_start     - optional latitude start coordinate for isolated water removal
     smooth_iter - number of smoothing iterations
     land_level  - value to assign to land areas (areas above -0.01)
+    workdir     - working directory for temporary files (default: temporary directory)
 """
 function prepare_bathymetry(
     λ1::Real,
@@ -290,8 +288,8 @@ function prepare_bathymetry(
     φ1::Real,
     φ2::Real;
     outfile="bathymetry_ready.tif",
-    res=30.0, # (0.000520835, 0.0002604175),
-    unit=:meter, # or :degree
+    res=0.00104166667, # actual cellsize of EMODnet bathymetry (as of July 2026)
+    unit=:degree, # or :meter
     h_min=-1.0,
     λ_start=missing,
     φ_start=missing,
@@ -313,8 +311,8 @@ function prepare_bathymetry(
         end
         r = resample(r; kwargs...)
 
-        r.data[r.data .> h_min/2] .= 0.0
-        r.data[(h_min .< r.data) .& (r.data .< 0.0)] .= h_min
+        r.data[r.data .> h_min/2] .= land_level
+        r.data[(h_min .< r.data) .& (r.data .<= h_min/2)] .= h_min
 
         i_start = λ_start === missing ? missing : Int(round((λ_start-λ1) / cellsize))
         j_start = φ_start === missing ? missing : Int(round((φ2-φ_start) / cellsize))
