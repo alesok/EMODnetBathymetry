@@ -1,11 +1,16 @@
 # EMODnetBathymetry
 
-EMODnetBathymetry is a Julia package for downloading and preparing EMODnet bathymetry data in GeoTIFF and ESRI ASCII Grid formats.
+EMODnetBathymetry is a Julia package for preparing bathymetric grids for
+coastal and regional hydrodynamic models using EMODnet Bathymetry data.
+
+The package downloads EMODnet Bathymetry Digital Terrain Model (DTM) data and
+transforms it into model-ready grids through tiling, resampling, shallow-water
+processing, isolated-water removal, smoothing, and export to GeoTIFF and ESRI
+ASCII Grid formats.
 
 The primary exported function and entry point is
-`prepare_bathymetry(λ1, λ2, φ1, φ2; ...)`. It orchestrates the complete
-workflow, including downloading, resampling, shallow-water clamping,
-isolated-water removal, smoothing, and output generation.
+`prepare_bathymetry(λ1, λ2, φ1, φ2; ...)`. It provides the complete
+processing workflow from data retrieval to final grid generation.
 
 `prepare_bathymetry` is the recommended high-level interface. The other
 functions listed below provide lower-level utilities used by this workflow and
@@ -95,3 +100,15 @@ Pkg.instantiate()
 ```
 
 This installs the packages listed in `Project.toml`.
+
+## License
+
+This package is distributed under the MIT License. See the
+[LICENSE](LICENSE) file for details.
+
+The short version: you're free to use, modify, and share it. If it causes
+unexpected results, please don't blame the author.
+
+## Acknowledgements
+
+This package was developed at the Baltic Sea Centre, Stockholm University, Sweden.
