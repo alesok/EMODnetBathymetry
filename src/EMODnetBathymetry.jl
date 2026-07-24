@@ -26,9 +26,9 @@ function download_emodnet(
     λ2::Real,
     φ1::Real,
     φ2::Real;
-    outfile = "bathymetry.tif",
-    connect_timeout = 300,
-    read_idle_timeout = 300,
+    outfile="bathymetry.tif",
+    connect_timeout=300,
+    read_idle_timeout=300,
 )
 
     base = "https://ows.emodnet-bathymetry.eu/wcs"
@@ -48,9 +48,9 @@ function download_emodnet(
         open(outfile, "w") do io
             response = HTTP.get(
                 url,
-                connect_timeout = connect_timeout,     # allow up to 2 minutes to establish connection
-                read_idle_timeout = read_idle_timeout, # allow up to 5 minutes to receive the response
-                response_stream = io,
+                connect_timeout=connect_timeout,     # allow up to 2 minutes to establish connection
+                read_idle_timeout=read_idle_timeout, # allow up to 5 minutes to receive the response
+                response_stream=io,
             )
 
             if response.status != 200
@@ -69,10 +69,10 @@ function download_emodnet_tiled(
     λ2::Real,
     φ1::Real,
     φ2::Real;
-    Δλ = 2.0,
-    Δφ = 2.0,
-    outfile = "bathymetry.tif",
-    workdir = mktempdir(),
+    Δλ=2.0,
+    Δφ=2.0,
+    outfile="bathymetry.tif",
+    workdir=mktempdir(),
 )
     λ_edges = collect(λ1:Δλ:λ2)
     φ_edges = collect(φ1:Δφ:φ2)
@@ -89,7 +89,7 @@ function download_emodnet_tiled(
             λ_edges[i+1],
             φ_edges[j],
             φ_edges[j+1];
-            outfile = filename,
+            outfile=filename,
         )
         push!(tile_files, filename)
     end
@@ -104,6 +104,12 @@ function download_emodnet_tiled(
     merged = mosaic(first, tiles...)
 
     write(outfile, merged)
+
+    # Remove temporary tile files
+    for f in tile_files
+        rm(f)
+    end
+
     return outfile
 end
 
@@ -122,8 +128,8 @@ Keyword arguments:
 """
 function remove_isolated_water!(
     h::Array{T,2};
-    i_start = missing,
-    j_start = missing,
+    i_start=missing,
+    j_start=missing,
 ) where {T<:Real}
 
     UNVISITED = Int8(-1)
@@ -205,8 +211,8 @@ The operation is done in-place on `h`.
 """
 function smooth_bathymetry!(
     h::Array{T,2};
-    land_value::Real = 0,
-    n_iter::Int = 1,
+    land_value::Real=0,
+    n_iter::Int=1,
 ) where {T<:Real}
 
     nx, ny = size(h)
@@ -283,27 +289,27 @@ function prepare_bathymetry(
     λ2::Real,
     φ1::Real,
     φ2::Real;
-    outfile = "bathymetry_ready.tif",
-    res = 30.0, # (0.000520835, 0.0002604175),
-    unit = :meter, # or :degree
-    h_min = -1.0,
-    λ_start = missing,
-    φ_start = missing,
-    smooth_iter = 5,
-    land_level = 0.0,
+    outfile="bathymetry_ready.tif",
+    res=30.0, # (0.000520835, 0.0002604175),
+    unit=:meter, # or :degree
+    h_min=-1.0,
+    λ_start=missing,
+    φ_start=missing,
+    smooth_iter=5,
+    land_level=0.0,
     workdir=mktempdir(),
 )
     cellsize = 0.00104166667 # default in EMODnet Bathymetry
     tmpfile = tempname() * ".tif"
     try
-        download_emodnet_tiled(λ1, λ2, φ1, φ2; workdir=workdir, outfile = tmpfile)
+        download_emodnet_tiled(λ1, λ2, φ1, φ2; workdir=workdir, outfile=tmpfile)
 
         Rasters.checkmem!(false)
-        r = Raster(tmpfile; missingval = NaN)
+        r = Raster(tmpfile; missingval=NaN)
 
-        kwargs = (res = res, method = :bilinear)
+        kwargs = (res=res, method=:bilinear)
         if unit == :meter
-            kwargs = (; kwargs..., crs = EPSG(3035))
+            kwargs = (; kwargs..., crs=EPSG(3035))
         end
         r = resample(r; kwargs...)
 
@@ -313,8 +319,8 @@ function prepare_bathymetry(
         i_start = λ_start === missing ? missing : Int(round((λ_start-λ1) / cellsize))
         j_start = φ_start === missing ? missing : Int(round((φ2-φ_start) / cellsize))
 
-        remove_isolated_water!(r.data, i_start = i_start, j_start = j_start)
-        smooth_bathymetry!(r.data; n_iter = smooth_iter)
+        remove_isolated_water!(r.data, i_start=i_start, j_start=j_start)
+        smooth_bathymetry!(r.data; n_iter=smooth_iter)
 
         r.data[r.data .> -0.01] .= land_level
 
@@ -347,7 +353,7 @@ function write_asc(path::String, r::Raster)
 
     dx = xcoord[2] - xcoord[1]
     dy = ycoord[ny-1] - ycoord[ny]
-    if !isapprox(dx, dy; atol = 1e-6)
+    if !isapprox(dx, dy; atol=1e-6)
         error("Raster cell size must be square to write ESRI ASCII Grid")
     end
     cellsize = dx
