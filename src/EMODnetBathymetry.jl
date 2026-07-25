@@ -75,9 +75,9 @@ Arguments:
     φ1, φ2 - latitude bounds of the requested region.
 
 Keyword arguments:
-    Δλ - tile width in degrees of longitude (default: 2.0).
-    Δφ - tile height in degrees of latitude (default: 2.0).
-    outfile - output filename for the merged GeoTIFF (default: "bathymetry.tif").
+    Δλ - tile width in degrees of longitude.
+    Δφ - tile height in degrees of latitude.
+    outfile - output filename for the merged GeoTIFF.
     workdir - temporary directory used to store intermediate tiles.
 
 The function downloads tiled bathymetry coverage for each subregion, merges the
@@ -138,8 +138,8 @@ Keyword arguments:
         defaults to the center of `h`.
         Note: the Y index `j_start` follows the raster row order and is directed
         from north to south (i.e. `j = 1` corresponds to the northernmost row).
-    water_threshold - threshold for determining wet cells (default: -0.01).
-    land_level - value to assign to isolated water bodies (default: 0.0).
+    water_threshold - threshold for determining wet cells.
+    land_level - value to assign to isolated water bodies.
 """
 function remove_isolated_water!(
     h::Array{T,2};
@@ -206,8 +206,8 @@ Apply a Tukey (weighted neighbor) smoothing filter to the bathymetry array `h` i
 
 Arguments
 - h: 2D array of numeric bathymetry values. Wet cells are those with h < land_value.
-- land_value: threshold value considered as land (default 0). Cells with h >= land_value are left unchanged.
-- n_iter: number of smoothing iterations to perform (default 1).
+- land_value: threshold value considered as land. Cells with h >= land_value are left unchanged.
+- n_iter: number of smoothing iterations to perform.
 
 Behavior
 - For each wet cell, the filter combines the centre value with available cardinal and diagonal
@@ -281,9 +281,9 @@ Keyword arguments:
     λ_start     - optional longitude start coordinate for isolated water removal
     φ_start     - optional latitude start coordinate for isolated water removal
     smooth_iter - number of smoothing iterations
-    water_threshold - threshold for determining wet cells (default: -0.01).
+    water_threshold - threshold for determining wet cells.
     land_level  - value to assign to land areas (areas above water_threshold)
-    workdir     - working directory for temporary files (default: temporary directory)
+    workdir     - working directory for temporary files.
 """
 function prepare_bathymetry(
     λ1::Real,
