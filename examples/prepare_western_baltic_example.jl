@@ -7,7 +7,7 @@ r = prepare_bathymetry(
     17.8584,
     53.8523,
     57.7458;
-    res=0.00104166667, # actual cellsize of EMODnet bathymetry
+    resolution=0.00104166667, # actual cellsize of EMODnet bathymetry
     unit=:degree,
     λ_start=13.69,
     φ_start=54.94,
