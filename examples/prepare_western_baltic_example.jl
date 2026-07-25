@@ -2,7 +2,7 @@ include("../src/EMODnetBathymetry.jl")
 using .EMODnetBathymetry
 
 # Western Baltic
-r = prepare_bathymetry(
+prepare_bathymetry(
     9.3497,
     17.8584,
     53.8523,

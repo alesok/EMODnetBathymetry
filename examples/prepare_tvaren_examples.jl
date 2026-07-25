@@ -15,7 +15,7 @@ prepare_bathymetry(
 
 
 # Tvären area
-r = prepare_bathymetry(
+prepare_bathymetry(
     17.3814,
     17.4784,
     58.7261,
