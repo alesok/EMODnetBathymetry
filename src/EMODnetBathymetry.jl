@@ -290,7 +290,7 @@ function prepare_bathymetry(
     λ2::Real,
     φ1::Real,
     φ2::Real;
-    outfile="bathymetry_ready.tif",
+    outfile="bathymetry.tif",
     resolution=0.00104166667, # actual cellsize of EMODnet bathymetry (as of July 2026)
     unit=:degree, # or :meter
     h_min=-1.0,
