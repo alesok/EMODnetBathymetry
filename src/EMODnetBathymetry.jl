@@ -273,7 +273,7 @@ Arguments:
 
 Keyword arguments:
     outfile     - output GeoTIFF filename for the prepared bathymetry
-    res         - output resolution in projection units (degrees for :degree,
+    resolution  - output resolution in projection units (degrees for :degree,
                   meters for :meter)
     unit        - output coordinate units, either :degree or :meter
     h_min       - shallow-water depth clamp threshold. Values shallower than h_min/2
@@ -281,7 +281,8 @@ Keyword arguments:
     λ_start     - optional longitude start coordinate for isolated water removal
     φ_start     - optional latitude start coordinate for isolated water removal
     smooth_iter - number of smoothing iterations
-    land_level  - value to assign to land areas (areas above -0.01)
+    water_threshold - threshold for determining wet cells (default: -0.01).
+    land_level  - value to assign to land areas (areas above water_threshold)
     workdir     - working directory for temporary files (default: temporary directory)
 """
 function prepare_bathymetry(
@@ -290,16 +291,16 @@ function prepare_bathymetry(
     φ1::Real,
     φ2::Real;
     outfile="bathymetry_ready.tif",
-    res=0.00104166667, # actual cellsize of EMODnet bathymetry (as of July 2026)
+    resolution=0.00104166667, # actual cellsize of EMODnet bathymetry (as of July 2026)
     unit=:degree, # or :meter
     h_min=-1.0,
     λ_start=missing,
     φ_start=missing,
     smooth_iter=5,
+    water_threshold=-0.01,
     land_level=0.0,
     workdir=mktempdir(),
 )
-    cellsize = 0.00104166667 # default in EMODnet Bathymetry
     tmpfile = tempname() * ".tif"
     try
         download_emodnet_tiled(λ1, λ2, φ1, φ2; workdir=workdir, outfile=tmpfile)
@@ -307,7 +308,7 @@ function prepare_bathymetry(
         Rasters.checkmem!(false)
         r = Raster(tmpfile; missingval=NaN)
 
-        kwargs = (res=res, method=:bilinear)
+        kwargs = (res=resolution, method=:bilinear)
         if unit == :meter
             kwargs = (; kwargs..., crs=EPSG(3035))
         end
@@ -316,13 +317,13 @@ function prepare_bathymetry(
         r.data[r.data .> h_min/2] .= land_level
         r.data[(h_min .< r.data) .& (r.data .<= h_min/2)] .= h_min
 
-        i_start = λ_start === missing ? missing : Int(round((λ_start-λ1) / cellsize))
-        j_start = φ_start === missing ? missing : Int(round((φ2-φ_start) / cellsize))
+        i_start = λ_start === missing ? missing : Int(round((λ_start-λ1) / resolution))
+        j_start = φ_start === missing ? missing : Int(round((φ2-φ_start) / resolution))
 
         remove_isolated_water!(r.data, i_start=i_start, j_start=j_start)
         smooth_bathymetry!(r.data; n_iter=smooth_iter)
 
-        r.data[r.data .> -0.01] .= land_level
+        r.data[r.data .> water_threshold] .= land_level
 
         isfile(outfile) && rm(outfile)
         write(outfile, r)
