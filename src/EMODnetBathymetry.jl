@@ -299,8 +299,23 @@ function prepare_bathymetry(
     smooth_iter=5,
     water_threshold=-0.01,
     land_level=0.0,
-    workdir=mktempdir(),
+    workdir=missing,
 )
+    (λ1 >= λ2) && error("λ1 must be less than λ2")
+    (φ1 >= φ2) && error("φ1 must be less than φ2")
+    λ_start !== missing && !(λ1 < λ_start < λ2) && error("λ_start must lie between λ1 and λ2")
+    φ_start !== missing && !(φ1 < φ_start < φ2) && error("φ_start must lie between φ1 and φ2")
+
+    cleanup_workdir = false
+    if workdir === missing
+        workdir = mktempdir()
+        cleanup_workdir = true
+    end
+
+    source_crs = EPSG(4326) # WGS 84
+    # 3035 - Lambert Azimuthal Equal Area (LAEA) for :meter
+    raster_crs = unit == :meter ? EPSG(3035) : EPSG(4326)
+
     tmpfile = tempname() * ".tif"
     try
         download_emodnet_tiled(λ1, λ2, φ1, φ2; workdir=workdir, outfile=tmpfile)
@@ -310,15 +325,25 @@ function prepare_bathymetry(
 
         kwargs = (res=resolution, method=:bilinear)
         if unit == :meter
-            kwargs = (; kwargs..., crs=EPSG(3035))
+            kwargs = (; kwargs..., crs=raster_crs)
         end
         r = resample(r; kwargs...)
 
         r.data[r.data .> h_min/2] .= land_level
         r.data[(h_min .< r.data) .& (r.data .<= h_min/2)] .= h_min
 
-        i_start = λ_start === missing ? missing : Int(round((λ_start-λ1) / resolution))
-        j_start = φ_start === missing ? missing : Int(round((φ2-φ_start) / resolution))
+        x_coord = lookup(r, X)
+        y_coord = lookup(r, Y)
+
+        if λ_start !== missing && φ_start !== missing
+            # Reproject WGS 84 coordinates to the coordinate system of the raster 
+            y_start, x_start = ArchGDAL.reproject((φ_start, λ_start), source_crs, raster_crs, order=:compliant)
+
+            i_start = argmin(abs.(x_coord .- x_start))
+            j_start = argmin(abs.(y_coord .- y_start))
+        else
+            i_start, j_start = missing, missing
+        end
 
         remove_isolated_water!(r.data, i_start=i_start, j_start=j_start)
         smooth_bathymetry!(r.data; n_iter=smooth_iter)
@@ -330,6 +355,7 @@ function prepare_bathymetry(
         write_asc(outfile * ".asc", r)
     finally
         isfile(tmpfile) && rm(tmpfile)
+        cleanup_workdir && rm(workdir)
     end
     return nothing
 end
