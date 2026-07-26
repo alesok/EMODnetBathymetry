@@ -11,7 +11,7 @@ prepare_bathymetry(
     unit=:degree,
     λ_start=13.69,
     φ_start=54.94,
-    outfile="output/western_baltic_1of16_arcmin..tif",
+    outfile="output/western_baltic_1of16_arcmin.tif",
     workdir="output",
     land_level=NaN, # to combine with the Google map on QGIS
 )
