@@ -2,6 +2,7 @@ include("../src/EMODnetBathymetry.jl")
 using .EMODnetBathymetry
 
 # Western Baltic
+#=
 prepare_bathymetry(
     9.3497,
     17.8584,
@@ -12,6 +13,21 @@ prepare_bathymetry(
     λ_start=13.69,
     φ_start=54.94,
     outfile="output/western_baltic_1of16_arcmin.tif",
+    workdir="output",
+    land_level=NaN, # to combine with the Google map on QGIS
+)
+=#
+
+prepare_bathymetry(
+    9.3497,
+    17.8584,
+    53.8523,
+    57.7458;
+    resolution=(0.00208333334, 0.00104166667), # it can be a tuple (res_x, res_y)
+    unit=:degree,
+    λ_start=13.69,
+    φ_start=54.94,
+    outfile="output/western_baltic_1of16_1of8_arcmin.tif",
     workdir="output",
     land_level=NaN, # to combine with the Google map on QGIS
 )

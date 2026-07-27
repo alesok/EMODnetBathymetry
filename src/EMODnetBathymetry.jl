@@ -380,22 +380,32 @@ function write_asc(path::String, r::Raster)
 
     dx = xcoord[2] - xcoord[1]
     dy = ycoord[ny-1] - ycoord[ny]
-    if !isapprox(dx, dy; atol=1e-6)
-        error("Raster cell size must be square to write ESRI ASCII Grid")
-    end
     cellsize = dx
+    xcellsize = dx
+    ycellsize = dy
     xllcorner = xcoord[1]
     yllcorner = ycoord[ny]
+    is_square = isapprox(dx, dy; atol=1e-8)
 
     nodata_value = hasproperty(r, :missingval) ? getfield(r, :missingval) : 0.0
     nodata_value = isnan(nodata_value) ? 0.0 : nodata_value
 
+    if !is_square
+        println("Warning. Raster cell is not a square to write ESRI ASCII Grid,")
+        println("so data will be written as txt file with xcellsize and ycellsize")
+        path *= ".txt"
+    end
     open(path, "w") do f
         println(f, "ncols ", nx)
         println(f, "nrows ", ny)
         println(f, "xllcorner ", xllcorner)
         println(f, "yllcorner ", yllcorner)
-        println(f, "cellsize ", cellsize)
+        if is_square
+            println(f, "cellsize ", cellsize)
+        else
+            println(f, "xcellsize ", xcellsize)
+            println(f, "ycellsize ", ycellsize)
+        end
         println(f, "nodata_value ", nodata_value)
 
         for j = 1:ny # Y[1] is a nothern edge of the raster
