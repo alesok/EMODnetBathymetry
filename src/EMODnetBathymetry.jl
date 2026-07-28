@@ -262,6 +262,14 @@ function smooth_bathymetry!(
     return nothing
 end
 
+function add_land_mask!(
+    h::Array{T,2};
+    land_value::Real=0,
+) where {T<:Real}
+
+return nothing
+end
+
 
 """
 Prepare EMODnet bathymetry for a rectangular lon/lat box and write the
