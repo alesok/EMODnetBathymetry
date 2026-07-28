@@ -352,7 +352,8 @@ function prepare_bathymetry(
 
         isfile(outfile) && rm(outfile)
         write(outfile, r)
-        write_asc(outfile * ".asc", r)
+        base, ext = splitext(outfile)
+        write_asc(base * ".asc", r)
     finally
         isfile(tmpfile) && rm(tmpfile)
         cleanup_workdir && rm(workdir)
@@ -393,7 +394,8 @@ function write_asc(path::String, r::Raster)
     if !is_square
         println("Warning. Raster cell is not a square to write ESRI ASCII Grid,")
         println("so data will be written as txt file with xcellsize and ycellsize")
-        path *= ".txt"
+        base, ext = splitext(path)
+        path = base * ".txt"
     end
     open(path, "w") do f
         println(f, "ncols ", nx)

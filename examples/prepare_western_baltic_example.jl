@@ -23,11 +23,11 @@ prepare_bathymetry(
     17.8584,
     53.8523,
     57.7458;
-    resolution=(0.00208333334, 0.00104166667), # it can be a tuple (res_x, res_y)
+    resolution=(4*0.00104166667, 2*0.00104166667), # it can be a tuple (res_x, res_y)
     unit=:degree,
     λ_start=13.69,
     φ_start=54.94,
-    outfile="output/western_baltic_1of16_1of8_arcmin.tif",
+    outfile="output/western_baltic_4x2of16_arcmin.tif",
     workdir="output",
     land_level=NaN, # to combine with the Google map on QGIS
 )
