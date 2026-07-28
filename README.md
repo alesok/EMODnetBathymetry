@@ -68,23 +68,23 @@ separate from the package source code and can be executed directly.
 
 Current examples:
 
-- [examples/prepare_tvaren_examples.jl](examples/prepare_tvaren_examples.jl)
+- [examples/prepare_tvaren.jl](examples/prepare_tvaren.jl)
   — Tvären area examples. This file contains two runs: a degree-based run
   (`res = 0.000520835`) and a `:meter`-resolution run (`res = 30.0`).
 
-- [examples/prepare_western_baltic_example.jl](examples/prepare_western_baltic_example.jl)
+- [examples/prepare_western_baltic.jl](examples/prepare_western_baltic.jl)
   — Western Baltic example.
 
 Run an example with:
 
 ```bash
-julia --project=. examples/prepare_western_baltic_example.jl
+julia --project=. examples/prepare_western_baltic.jl
 ```
 
 or run the Tvären examples:
 
 ```bash
-julia --project=. examples/prepare_tvaren_examples.jl
+julia --project=. examples/prepare_tvaren.jl
 ```
 
 Note: examples download data from EMODnet and may require significant time
