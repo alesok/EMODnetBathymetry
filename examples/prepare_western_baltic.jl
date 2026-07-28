@@ -27,6 +27,7 @@ prepare_bathymetry(
     unit=:degree,
     λ_start=13.69,
     φ_start=54.94,
+    land_boxes=[((15.8879, 56.1611), (17.8584, 57.7458)),],
     outfile="output/western_baltic_4x2of16_arcmin.tif",
     workdir="output",
     land_level=NaN, # to combine with the Google map on QGIS

@@ -142,9 +142,9 @@ Keyword arguments:
     land_level - value to assign to isolated water bodies.
 """
 function remove_isolated_water!(
-    h::Array{T,2};
+    h::Array{T,2},
     i_start=missing,
-    j_start=missing,
+    j_start=missing;
     water_threshold=-0.01,
     land_level=0.0,
 ) where {T<:Real}
@@ -262,14 +262,9 @@ function smooth_bathymetry!(
     return nothing
 end
 
-function add_land_mask!(
-    h::Array{T,2};
-    land_value::Real=0,
-) where {T<:Real}
 
-return nothing
-end
-
+# One LandBox is two points SW and NE ((λ_sw, φ_sw), (λ_ne, φ_ne))
+const LandBox = Tuple{Tuple{<:Real,<:Real},Tuple{<:Real,<:Real}}
 
 """
 Prepare EMODnet bathymetry for a rectangular lon/lat box and write the
@@ -288,6 +283,8 @@ Keyword arguments:
                   are set to land_level, and values between h_min and h_min/2 are set to h_min.
     λ_start     - optional longitude start coordinate for isolated water removal
     φ_start     - optional latitude start coordinate for isolated water removal
+    land_boxes::AbstractVector{<:LandBox} - an array of tuple of two tuples with coordinates of SW and NE corners 
+                  [((λ_sw, φ_sw),(λ_ne, φ_ne)),] to describe restangular areas which should be considered as land
     smooth_iter - number of smoothing iterations
     water_threshold - threshold for determining wet cells.
     land_level  - value to assign to land areas (areas above water_threshold)
@@ -299,11 +296,12 @@ function prepare_bathymetry(
     φ1::Real,
     φ2::Real;
     outfile="bathymetry.tif",
-    resolution=0.00104166667, # actual cellsize of EMODnet bathymetry (as of July 2026)
+    resolution=0.00104166667,  # it can be a tuple (res_x, res_y)
     unit=:degree, # or :meter
     h_min=-1.0,
     λ_start=missing,
     φ_start=missing,
+    land_boxes::AbstractVector{<:LandBox} = LandBox[],
     smooth_iter=5,
     water_threshold=-0.01,
     land_level=0.0,
@@ -343,18 +341,28 @@ function prepare_bathymetry(
         x_coord = lookup(r, X)
         y_coord = lookup(r, Y)
 
-        if λ_start !== missing && φ_start !== missing
-            # Reproject WGS 84 coordinates to the coordinate system of the raster 
-            y_start, x_start = ArchGDAL.reproject((φ_start, λ_start), source_crs, raster_crs, order=:compliant)
-
-            i_start = argmin(abs.(x_coord .- x_start))
-            j_start = argmin(abs.(y_coord .- y_start))
-        else
-            i_start, j_start = missing, missing
+        function get_indexes(λ, φ)
+            if λ !== missing && φ !== missing
+                # Reproject WGS 84 coordinates to the coordinate system of the raster 
+                y, x = ArchGDAL.reproject((φ, λ), source_crs, raster_crs, order=:compliant)
+                i = argmin(abs.(x_coord .- x))
+                j = argmin(abs.(y_coord .- y))
+            else
+                i, j = missing, missing
+            end
+            return i, j
         end
 
-        remove_isolated_water!(r.data, i_start=i_start, j_start=j_start)
+        remove_isolated_water!(r.data, get_indexes(λ_start, φ_start)...)
         smooth_bathymetry!(r.data; n_iter=smooth_iter)
+
+        for (sw, ne) in land_boxes
+            i1, j1 = get_indexes(sw...)
+            i2, j2 = get_indexes(ne...)
+            i1, i2 = min(i1, i2), max(i1, i2)
+            j1, j2 = min(j1, j2), max(j1, j2)
+            r.data[i1:i2,j1:j2] .= land_level
+        end
 
         r.data[r.data .> water_threshold] .= land_level
 
