@@ -353,9 +353,6 @@ function prepare_bathymetry(
             return i, j
         end
 
-        remove_isolated_water!(r.data, get_indexes(λ_start, φ_start)...)
-        smooth_bathymetry!(r.data; n_iter=smooth_iter)
-
         for (sw, ne) in land_boxes
             i1, j1 = get_indexes(sw...)
             i2, j2 = get_indexes(ne...)
@@ -363,6 +360,10 @@ function prepare_bathymetry(
             j1, j2 = min(j1, j2), max(j1, j2)
             r.data[i1:i2,j1:j2] .= land_level
         end
+
+        remove_isolated_water!(r.data, get_indexes(λ_start, φ_start)...)
+        
+        smooth_bathymetry!(r.data; n_iter=smooth_iter)
 
         r.data[r.data .> water_threshold] .= land_level
 
