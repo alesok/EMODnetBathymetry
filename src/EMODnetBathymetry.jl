@@ -1,9 +1,8 @@
-
 module EMODnetBathymetry
 
 using HTTP
 using Rasters
-import ArchGDAL
+using ArchGDAL: ArchGDAL
 using Printf
 
 export prepare_bathymetry,
@@ -26,11 +25,10 @@ function download_emodnet(
     λ2::Real,
     φ1::Real,
     φ2::Real;
-    outfile="bathymetry.tif",
-    connect_timeout=300,
-    read_idle_timeout=300,
+    outfile = "bathymetry.tif",
+    connect_timeout = 300,
+    read_idle_timeout = 300,
 )
-
     base = "https://ows.emodnet-bathymetry.eu/wcs"
 
     params = [
@@ -47,10 +45,10 @@ function download_emodnet(
     try
         open(outfile, "w") do io
             response = HTTP.get(
-                url,
-                connect_timeout=connect_timeout,     # allow up to 2 minutes to establish connection
-                read_idle_timeout=read_idle_timeout, # allow up to 5 minutes to receive the response
-                response_stream=io,
+                url;
+                connect_timeout = connect_timeout,     # allow up to 2 minutes to establish connection
+                read_idle_timeout = read_idle_timeout, # allow up to 5 minutes to receive the response
+                response_stream = io,
             )
 
             if response.status != 200
@@ -89,10 +87,10 @@ function download_emodnet_tiled(
     λ2::Real,
     φ1::Real,
     φ2::Real;
-    Δλ=2.0,
-    Δφ=2.0,
-    outfile="bathymetry.tif",
-    workdir=mktempdir(),
+    Δλ = 2.0,
+    Δφ = 2.0,
+    outfile = "bathymetry.tif",
+    workdir = mktempdir(),
 )
     λ_edges = collect(λ1:Δλ:λ2)
     φ_edges = collect(φ1:Δφ:φ2)
@@ -104,7 +102,13 @@ function download_emodnet_tiled(
     tile_files = String[]
     for i in eachindex(λ_edges[1:(end-1)]), j in eachindex(φ_edges[1:(end-1)])
         filename = joinpath(workdir, "tile_$(i)_$(j).tif")
-        download_emodnet(λ_edges[i], λ_edges[i+1], φ_edges[j], φ_edges[j+1]; outfile=filename)
+        download_emodnet(
+            λ_edges[i],
+            λ_edges[i+1],
+            φ_edges[j],
+            φ_edges[j+1];
+            outfile = filename,
+        )
         push!(tile_files, filename)
         push!(tiles, Raster(filename))
     end
@@ -143,12 +147,11 @@ Keyword arguments:
 """
 function remove_isolated_water!(
     h::Array{T,2},
-    i_start=missing,
-    j_start=missing;
-    water_threshold=-0.01,
-    land_level=0.0,
+    i_start = missing,
+    j_start = missing;
+    water_threshold = -0.01,
+    land_level = 0.0,
 ) where {T<:Real}
-
     UNVISITED = Int8(-1)
     DRY = Int8(0)
     WET = Int8(1)
@@ -198,7 +201,6 @@ function remove_isolated_water!(
     return nothing
 end
 
-
 """
         smooth_bathymetry!(h::Array{T,2}; land_value::Real=0, n_iter::Int=1) where {T<:Real}
 
@@ -218,10 +220,9 @@ The operation is done in-place on `h`.
 """
 function smooth_bathymetry!(
     h::Array{T,2};
-    land_value::Real=0,
-    n_iter::Int=1,
+    land_value::Real = 0,
+    n_iter::Int = 1,
 ) where {T<:Real}
-
     nx, ny = size(h)
     # Four cardinal neighbours and four diagonal neighbours
     cardinal = ((-1, 0), (1, 0), (0, -1), (0, 1))
@@ -253,15 +254,14 @@ function smooth_bathymetry!(
                     end
                 end
                 # Missing neighbours increase the centre weight
-                center_weight = w0 + wc*(4 - ncard) + wd*(4 - ndiag)
-                h_temp[i, j] = center_weight*h[i, j] + wc*sum_card + wd*sum_diag
+                center_weight = w0 + wc * (4 - ncard) + wd * (4 - ndiag)
+                h_temp[i, j] = center_weight * h[i, j] + wc * sum_card + wd * sum_diag
             end
         end
         copyto!(h, h_temp)
     end
     return nothing
 end
-
 
 # One LandBox is two points SW and NE ((λ_sw, φ_sw), (λ_ne, φ_ne))
 const LandBox = Tuple{Tuple{<:Real,<:Real},Tuple{<:Real,<:Real}}
@@ -295,43 +295,45 @@ function prepare_bathymetry(
     λ2::Real,
     φ1::Real,
     φ2::Real;
-    outfile="bathymetry.tif",
-    resolution=0.00104166667,  # it can be a tuple (res_x, res_y)
-    unit=:degree, # or :meter
-    h_min=-1.0,
-    λ_start=missing,
-    φ_start=missing,
+    outfile::String = "bathymetry.tif",
+    resolution::Union{Real,Tuple{Real,Real}} = 0.00104166667,
+    unit::Symbol = :degree, # or :meter
+    h_min::Real = -1.0,
+    λ_start::Real = missing,
+    φ_start::Real = missing,
     land_boxes::AbstractVector{<:LandBox} = LandBox[],
-    smooth_iter=5,
-    water_threshold=-0.01,
-    land_level=0.0,
-    workdir=missing,
+    smooth_iter::Int = 5,
+    water_threshold::Real = -0.01,
+    land_level::Real = 0.0,
+    workdir = missing,
 )
     (λ1 >= λ2) && error("λ1 must be less than λ2")
     (φ1 >= φ2) && error("φ1 must be less than φ2")
-    λ_start !== missing && !(λ1 < λ_start < λ2) && error("λ_start must lie between λ1 and λ2")
-    φ_start !== missing && !(φ1 < φ_start < φ2) && error("φ_start must lie between φ1 and φ2")
+    λ_start !== missing &&
+        !(λ1 < λ_start < λ2) &&
+        error("λ_start must lie between λ1 and λ2")
+    φ_start !== missing &&
+        !(φ1 < φ_start < φ2) &&
+        error("φ_start must lie between φ1 and φ2")
 
     cleanup_workdir = false
     if workdir === missing
         workdir = mktempdir()
         cleanup_workdir = true
     end
-
     source_crs = EPSG(4326) # WGS 84
     # 3035 - Lambert Azimuthal Equal Area (LAEA) for :meter
     raster_crs = unit == :meter ? EPSG(3035) : EPSG(4326)
 
     tmpfile = tempname() * ".tif"
     try
-        download_emodnet_tiled(λ1, λ2, φ1, φ2; workdir=workdir, outfile=tmpfile)
-
+        download_emodnet_tiled(λ1, λ2, φ1, φ2; workdir = workdir, outfile = tmpfile)
         Rasters.checkmem!(false)
-        r = Raster(tmpfile; missingval=NaN)
+        r = Raster(tmpfile; missingval = NaN)
 
-        kwargs = (res=resolution, method=:bilinear)
+        kwargs = (res = resolution, method = :bilinear)
         if unit == :meter
-            kwargs = (; kwargs..., crs=raster_crs)
+            kwargs = (; kwargs..., crs = raster_crs)
         end
         r = resample(r; kwargs...)
 
@@ -343,8 +345,9 @@ function prepare_bathymetry(
 
         function get_indexes(λ, φ)
             if λ !== missing && φ !== missing
-                # Reproject WGS 84 coordinates to the coordinate system of the raster 
-                y, x = ArchGDAL.reproject((φ, λ), source_crs, raster_crs, order=:compliant)
+                # Reproject WGS 84 coordinates to the coordinate system of the raster
+                y, x =
+                    ArchGDAL.reproject((φ, λ), source_crs, raster_crs; order = :compliant)
                 i = argmin(abs.(x_coord .- x))
                 j = argmin(abs.(y_coord .- y))
             else
@@ -358,12 +361,12 @@ function prepare_bathymetry(
             i2, j2 = get_indexes(ne...)
             i1, i2 = min(i1, i2), max(i1, i2)
             j1, j2 = min(j1, j2), max(j1, j2)
-            r.data[i1:i2,j1:j2] .= land_level
+            r.data[i1:i2, j1:j2] .= land_level
         end
 
         remove_isolated_water!(r.data, get_indexes(λ_start, φ_start)...)
-        
-        smooth_bathymetry!(r.data; n_iter=smooth_iter)
+
+        smooth_bathymetry!(r.data; n_iter = smooth_iter)
 
         r.data[r.data .> water_threshold] .= land_level
 
@@ -377,7 +380,6 @@ function prepare_bathymetry(
     end
     return nothing
 end
-
 
 """
     write_asc(path::String, r::Raster)
@@ -395,7 +397,6 @@ function write_asc(path::String, r::Raster)
     nx, ny = size(data)
     xcoord = lookup(r, X)
     ycoord = lookup(r, Y)
-
     dx = xcoord[2] - xcoord[1]
     dy = ycoord[ny-1] - ycoord[ny]
     cellsize = dx
@@ -403,7 +404,7 @@ function write_asc(path::String, r::Raster)
     ycellsize = dy
     xllcorner = xcoord[1]
     yllcorner = ycoord[ny]
-    is_square = isapprox(dx, dy; atol=1e-8)
+    is_square = isapprox(dx, dy; atol = 1.0e-8)
 
     nodata_value = hasproperty(r, :missingval) ? getfield(r, :missingval) : 0.0
     nodata_value = isnan(nodata_value) ? 0.0 : nodata_value
