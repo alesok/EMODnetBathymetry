@@ -1,5 +1,5 @@
 include("../src/EMODnetBathymetry.jl")
-using .EMODnetBathymetry
+using .EMODnetBathymetry: prepare_bathymetry
 
 # Gulf of Finland
 prepare_bathymetry(

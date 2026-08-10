@@ -21,14 +21,14 @@ Keyword arguments:
     read_idle_timeout - timeout for idle read operations (seconds)
 """
 function download_emodnet(
-        λ1::Real,
-        λ2::Real,
-        φ1::Real,
-        φ2::Real;
-        outfile = "bathymetry.tif",
-        connect_timeout = 300,
-        read_idle_timeout = 300,
-    )
+    λ1::Real,
+    λ2::Real,
+    φ1::Real,
+    φ2::Real;
+    outfile = "bathymetry.tif",
+    connect_timeout = 300,
+    read_idle_timeout = 300,
+)
     base = "https://ows.emodnet-bathymetry.eu/wcs"
 
     params = [
@@ -83,15 +83,15 @@ tiles into a single raster, writes the merged result to `outfile`, and removes
 temporary tile files.
 """
 function download_emodnet_tiled(
-        λ1::Real,
-        λ2::Real,
-        φ1::Real,
-        φ2::Real;
-        Δλ = 2.0,
-        Δφ = 2.0,
-        outfile = "bathymetry.tif",
-        workdir = mktempdir(),
-    )
+    λ1::Real,
+    λ2::Real,
+    φ1::Real,
+    φ2::Real;
+    Δλ = 2.0,
+    Δφ = 2.0,
+    outfile = "bathymetry.tif",
+    workdir = mktempdir(),
+)
     λ_edges = collect(λ1:Δλ:λ2)
     φ_edges = collect(φ1:Δφ:φ2)
     # make sure final edge reaches the boundary
@@ -100,13 +100,13 @@ function download_emodnet_tiled(
 
     tiles = Rasters.Raster[]
     tile_files = String[]
-    for i in eachindex(λ_edges[1:(end - 1)]), j in eachindex(φ_edges[1:(end - 1)])
+    for i in eachindex(λ_edges[1:(end-1)]), j in eachindex(φ_edges[1:(end-1)])
         filename = joinpath(workdir, "tile_$(i)_$(j).tif")
         download_emodnet(
             λ_edges[i],
-            λ_edges[i + 1],
+            λ_edges[i+1],
             φ_edges[j],
-            φ_edges[j + 1];
+            φ_edges[j+1];
             outfile = filename,
         )
         push!(tile_files, filename)
@@ -146,12 +146,12 @@ Keyword arguments:
     land_level - value to assign to isolated water bodies.
 """
 function remove_isolated_water!(
-        h::Array{T, 2},
-        i_start = missing,
-        j_start = missing;
-        water_threshold = -0.01,
-        land_level = 0.0,
-    ) where {T <: Real}
+    h::Array{T,2},
+    i_start = missing,
+    j_start = missing;
+    water_threshold = -0.01,
+    land_level = 0.0,
+) where {T<:Real}
     UNVISITED = Int8(-1)
     DRY = Int8(0)
     WET = Int8(1)
@@ -169,7 +169,7 @@ function remove_isolated_water!(
     if h[i_start, j_start] >= water_threshold
         error(
             "Starting cell (i=$i_start, j=$j_start) is not wet! " *
-                "h = $(h[i_start, j_start]). Please choose a cell in the main ocean basin.",
+            "h = $(h[i_start, j_start]). Please choose a cell in the main ocean basin.",
         )
     end
 
@@ -219,10 +219,10 @@ Behavior
 The operation is done in-place on `h`.
 """
 function smooth_bathymetry!(
-        h::Array{T, 2};
-        land_value::Real = 0,
-        n_iter::Int = 1,
-    ) where {T <: Real}
+    h::Array{T,2};
+    land_value::Real = 0,
+    n_iter::Int = 1,
+) where {T<:Real}
     nx, ny = size(h)
     # Four cardinal neighbours and four diagonal neighbours
     cardinal = ((-1, 0), (1, 0), (0, -1), (0, 1))
@@ -232,14 +232,14 @@ function smooth_bathymetry!(
     wd = T(0.05)   # diagonal weight
     w0 = T(0.28)   # centre weight
     h_temp = copy(h)
-    for iter in 1:n_iter
-        for i in 2:(nx - 1), j in 2:(ny - 1)
+    for iter = 1:n_iter
+        for i = 2:(nx-1), j = 2:(ny-1)
             if h[i, j] < land_value
                 sum_card, sum_diag = zero(T), zero(T)
                 ncard, ndiag = 0, 0
                 # Cardinal neighbours
                 for (di, dj) in cardinal
-                    val = h[i + di, j + dj]
+                    val = h[i+di, j+dj]
                     if val < land_value
                         sum_card += val
                         ncard += 1
@@ -247,7 +247,7 @@ function smooth_bathymetry!(
                 end
                 # Diagonal neighbours
                 for (di, dj) in diagonal
-                    val = h[i + di, j + dj]
+                    val = h[i+di, j+dj]
                     if val < land_value
                         sum_diag += val
                         ndiag += 1
@@ -264,7 +264,7 @@ function smooth_bathymetry!(
 end
 
 # One LandBox is two points SW and NE ((λ_sw, φ_sw), (λ_ne, φ_ne))
-const LandBox = Tuple{Tuple{<:Real, <:Real}, Tuple{<:Real, <:Real}}
+const LandBox = Tuple{Tuple{<:Real,<:Real},Tuple{<:Real,<:Real}}
 
 """
 Prepare EMODnet bathymetry for a rectangular lon/lat box and write the
@@ -291,22 +291,22 @@ Keyword arguments:
     workdir     - working directory for temporary files.
 """
 function prepare_bathymetry(
-        λ1::Real,
-        λ2::Real,
-        φ1::Real,
-        φ2::Real;
-        outfile::String = "bathymetry.tif",
-        resolution::Union{Real, Tuple{Real, Real}} = 0.00104166667,
-        unit::Symbol = :degree, # or :meter
-        h_min::Real = -1.0,
-        λ_start::Real = missing,
-        φ_start::Real = missing,
-        land_boxes::AbstractVector{<:LandBox} = LandBox[],
-        smooth_iter::Int = 5,
-        water_threshold::Real = -0.01,
-        land_level::Real = 0.0,
-        workdir = missing,
-    )
+    λ1::Real,
+    λ2::Real,
+    φ1::Real,
+    φ2::Real;
+    outfile::String = "bathymetry.tif",
+    resolution::Union{Real,Tuple{Real,Real}} = 0.00104166667,
+    unit::Symbol = :degree, # or :meter
+    h_min::Real = -1.0,
+    λ_start::Real = missing,
+    φ_start::Real = missing,
+    land_boxes::AbstractVector{<:LandBox} = LandBox[],
+    smooth_iter::Int = 5,
+    water_threshold::Real = -0.01,
+    land_level::Real = 0.0,
+    workdir = missing,
+)
     (λ1 >= λ2) && error("λ1 must be less than λ2")
     (φ1 >= φ2) && error("φ1 must be less than φ2")
     λ_start !== missing &&
@@ -337,8 +337,8 @@ function prepare_bathymetry(
         end
         r = Rasters.resample(r; kwargs...)
 
-        r.data[r.data .> h_min / 2] .= land_level
-        r.data[(h_min .< r.data) .& (r.data .<= h_min / 2)] .= h_min
+        r.data[r.data .> h_min/2] .= land_level
+        r.data[(h_min .< r.data) .& (r.data .<= h_min/2)] .= h_min
 
         x_coord = Rasters.lookup(r, Rasters.X)
         y_coord = Rasters.lookup(r, Rasters.Y)
@@ -398,7 +398,7 @@ function write_asc(path::String, r::Rasters.Raster)
     xcoord = Rasters.lookup(r, Rasters.X)
     ycoord = Rasters.lookup(r, Rasters.Y)
     dx = xcoord[2] - xcoord[1]
-    dy = ycoord[ny - 1] - ycoord[ny]
+    dy = ycoord[ny-1] - ycoord[ny]
     cellsize = dx
     xcellsize = dx
     ycellsize = dy
@@ -428,8 +428,8 @@ function write_asc(path::String, r::Rasters.Raster)
         end
         println(f, "nodata_value ", nodata_value)
 
-        for j in 1:ny # Y[1] is a nothern edge of the raster
-            for i in 1:nx
+        for j = 1:ny # Y[1] is a nothern edge of the raster
+            for i = 1:nx
                 v = data[i, j]
                 if isnan(v)
                     @printf(f, "%8.2f", nodata_value)
