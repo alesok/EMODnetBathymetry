@@ -1,9 +1,9 @@
 module EMODnetBathymetry
 
-import HTTP
-import ArchGDAL
-import Rasters
-using Printf: @printf
+import HTTP: get
+import ArchGDAL: reproject
+import Rasters: EPSG, Raster, X, Y, checkmem!, lookup, resample, mosaic, write
+import Printf: @printf
 
 export prepare_bathymetry,
     download_emodnet, remove_isolated_water!, smooth_bathymetry!, write_asc
@@ -20,7 +20,7 @@ Keyword arguments:
     connect_timeout   - timeout for connection establishment (seconds)
     read_idle_timeout - timeout for idle read operations (seconds)
 """
-function download_emodnet(
+function _download_emodnet(
     λ1::Real,
     λ2::Real,
     φ1::Real,
@@ -44,7 +44,7 @@ function download_emodnet(
 
     try
         open(outfile, "w") do io
-            response = HTTP.get(
+            response = get(
                 url;
                 connect_timeout = connect_timeout,     # allow up to 2 minutes to establish connection
                 read_idle_timeout = read_idle_timeout, # allow up to 5 minutes to receive the response
@@ -63,7 +63,7 @@ function download_emodnet(
 end
 
 """
-    download_emodnet_tiled(λ1, λ2, φ1, φ2; Δλ=2.0, Δφ=2.0, outfile="bathymetry.tif", workdir=mktempdir())
+    download_emodnet(λ1, λ2, φ1, φ2; Δλ=2.0, Δφ=2.0, outfile="bathymetry.tif", workdir=mktempdir())
 
 Download EMODnet bathymetry data over a rectangular geographic region by splitting
 requests into tiles and merging the results.
@@ -82,7 +82,7 @@ The function downloads tiled bathymetry coverage for each subregion, merges the
 tiles into a single raster, writes the merged result to `outfile`, and removes
 temporary tile files.
 """
-function download_emodnet_tiled(
+function download_emodnet(
     λ1::Real,
     λ2::Real,
     φ1::Real,
@@ -98,11 +98,11 @@ function download_emodnet_tiled(
     λ_edges[end] != λ2 && push!(λ_edges, λ2)
     φ_edges[end] != φ2 && push!(φ_edges, φ2)
 
-    tiles = Rasters.Raster[]
+    tiles = Raster[]
     tile_files = String[]
     for i in eachindex(λ_edges[1:(end-1)]), j in eachindex(φ_edges[1:(end-1)])
         filename = joinpath(workdir, "tile_$(i)_$(j).tif")
-        download_emodnet(
+        _download_emodnet(
             λ_edges[i],
             λ_edges[i+1],
             φ_edges[j],
@@ -110,9 +110,9 @@ function download_emodnet_tiled(
             outfile = filename,
         )
         push!(tile_files, filename)
-        push!(tiles, Rasters.Raster(filename))
+        push!(tiles, Raster(filename))
     end
-    merged = Rasters.mosaic(first, tiles...)
+    merged = mosaic(first, tiles...)
     write(outfile, merged)
     # Remove temporary tile files
     for f in tile_files
@@ -284,7 +284,7 @@ Keyword arguments:
     λ_start     - optional longitude start coordinate for isolated water removal
     φ_start     - optional latitude start coordinate for isolated water removal
     land_boxes::AbstractVector{<:LandBox} - an array of tuple of two tuples with coordinates of SW and NE corners 
-                  [((λ_sw, φ_sw),(λ_ne, φ_ne)),] to describe restangular areas which should be considered as land
+                  [((λ_sw, φ_sw),(λ_ne, φ_ne)),] to describe rectangular areas which should be considered as land
     smooth_iter - number of smoothing iterations
     water_threshold - threshold for determining wet cells.
     land_level  - value to assign to land areas (areas above water_threshold)
@@ -321,33 +321,32 @@ function prepare_bathymetry(
         workdir = mktempdir()
         cleanup_workdir = true
     end
-    source_crs = Rasters.EPSG(4326) # WGS 84
+    source_crs = EPSG(4326) # WGS 84
     # 3035 - Lambert Azimuthal Equal Area (LAEA) for :meter
-    raster_crs = unit == :meter ? Rasters.EPSG(3035) : Rasters.EPSG(4326)
+    raster_crs = unit == :meter ? EPSG(3035) : EPSG(4326)
 
     tmpfile = tempname() * ".tif"
     try
-        download_emodnet_tiled(λ1, λ2, φ1, φ2; workdir = workdir, outfile = tmpfile)
-        Rasters.checkmem!(false)
-        r = Rasters.Raster(tmpfile; missingval = NaN)
+        download_emodnet(λ1, λ2, φ1, φ2; workdir = workdir, outfile = tmpfile)
+        checkmem!(false)
+        r = Raster(tmpfile; missingval = NaN)
 
         kwargs = (res = resolution, method = :bilinear)
         if unit == :meter
             kwargs = (; kwargs..., crs = raster_crs)
         end
-        r = Rasters.resample(r; kwargs...)
+        r = resample(r; kwargs...)
 
         r.data[r.data .> h_min/2] .= land_level
         r.data[(h_min .< r.data) .& (r.data .<= h_min/2)] .= h_min
 
-        x_coord = Rasters.lookup(r, Rasters.X)
-        y_coord = Rasters.lookup(r, Rasters.Y)
+        x_coord = lookup(r, X)
+        y_coord = lookup(r, Y)
 
         function get_indexes(λ, φ)
             if λ !== missing && φ !== missing
                 # Reproject WGS 84 coordinates to the coordinate system of the raster
-                y, x =
-                    ArchGDAL.reproject((φ, λ), source_crs, raster_crs; order = :compliant)
+                y, x = reproject((φ, λ), source_crs, raster_crs; order = :compliant)
                 i = argmin(abs.(x_coord .- x))
                 j = argmin(abs.(y_coord .- y))
             else
@@ -392,11 +391,11 @@ Arguments:
 
 All grid metadata is derived from the raster.
 """
-function write_asc(path::String, r::Rasters.Raster)
+function write_asc(path::String, r::Raster)
     data = r.data
     nx, ny = size(data)
-    xcoord = Rasters.lookup(r, Rasters.X)
-    ycoord = Rasters.lookup(r, Rasters.Y)
+    xcoord = lookup(r, X)
+    ycoord = lookup(r, Y)
     dx = xcoord[2] - xcoord[1]
     dy = ycoord[ny-1] - ycoord[ny]
     cellsize = dx
