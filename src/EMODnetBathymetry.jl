@@ -1,9 +1,10 @@
 module EMODnetBathymetry
 
-import HTTP: get
-import ArchGDAL: reproject
-import Rasters: EPSG, Raster, X, Y, checkmem!, lookup, resample, mosaic, write
-import Printf: @printf
+import HTTP
+import ArchGDAL
+import Rasters
+using Rasters: Raster
+using Printf: @printf
 
 export prepare_bathymetry,
     download_emodnet, remove_isolated_water!, smooth_bathymetry!, write_asc
@@ -44,7 +45,7 @@ function _download_emodnet(
 
     try
         open(outfile, "w") do io
-            response = get(
+            response = HTTP.get(
                 url;
                 connect_timeout = connect_timeout,     # allow up to 2 minutes to establish connection
                 read_idle_timeout = read_idle_timeout, # allow up to 5 minutes to receive the response
@@ -112,8 +113,8 @@ function download_emodnet(
         push!(tile_files, filename)
         push!(tiles, Raster(filename))
     end
-    merged = mosaic(first, tiles...)
-    write(outfile, merged)
+    merged = Rasters.mosaic(first, tiles...)
+    Rasters.write(outfile, merged)
     # Remove temporary tile files
     for f in tile_files
         isfile(f) && rm(f)
@@ -321,32 +322,32 @@ function prepare_bathymetry(
         workdir = mktempdir()
         cleanup_workdir = true
     end
-    source_crs = EPSG(4326) # WGS 84
+    source_crs = Rasters.EPSG(4326) # WGS 84
     # 3035 - Lambert Azimuthal Equal Area (LAEA) for :meter
-    raster_crs = unit == :meter ? EPSG(3035) : EPSG(4326)
+    raster_crs = unit == :meter ? Rasters.EPSG(3035) : Rasters.EPSG(4326)
 
     tmpfile = tempname() * ".tif"
     try
         download_emodnet(λ1, λ2, φ1, φ2; workdir = workdir, outfile = tmpfile)
-        checkmem!(false)
+        Rasters.checkmem!(false)
         r = Raster(tmpfile; missingval = NaN)
 
         kwargs = (res = resolution, method = :bilinear)
         if unit == :meter
             kwargs = (; kwargs..., crs = raster_crs)
         end
-        r = resample(r; kwargs...)
+        r = Rasters.resample(r; kwargs...)
 
         r.data[r.data .> h_min/2] .= land_level
         r.data[(h_min .< r.data) .& (r.data .<= h_min/2)] .= h_min
 
-        x_coord = lookup(r, X)
-        y_coord = lookup(r, Y)
+        x_coord = Rasters.lookup(r, Rasters.X)
+        y_coord = Rasters.lookup(r, Rasters.Y)
 
         function get_indexes(λ, φ)
             if λ !== missing && φ !== missing
                 # Reproject WGS 84 coordinates to the coordinate system of the raster
-                y, x = reproject((φ, λ), source_crs, raster_crs; order = :compliant)
+                y, x = ArchGDAL.reproject((φ, λ), source_crs, raster_crs; order = :compliant)
                 i = argmin(abs.(x_coord .- x))
                 j = argmin(abs.(y_coord .- y))
             else
@@ -370,7 +371,7 @@ function prepare_bathymetry(
         r.data[r.data .> water_threshold] .= land_level
 
         isfile(outfile) && rm(outfile)
-        write(outfile, r)
+        Rasters.write(outfile, r)
         base, ext = splitext(outfile)
         write_asc(base * ".asc", r)
     finally
@@ -394,8 +395,8 @@ All grid metadata is derived from the raster.
 function write_asc(path::String, r::Raster)
     data = r.data
     nx, ny = size(data)
-    xcoord = lookup(r, X)
-    ycoord = lookup(r, Y)
+    xcoord = Rasters.lookup(r, Rasters.X)
+    ycoord = Rasters.lookup(r, Rasters.Y)
     dx = xcoord[2] - xcoord[1]
     dy = ycoord[ny-1] - ycoord[ny]
     cellsize = dx
