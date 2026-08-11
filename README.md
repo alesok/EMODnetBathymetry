@@ -30,12 +30,7 @@ are primarily intended for advanced use cases.
   - Smooth the wet bathymetry in-place and write both GeoTIFF and ESRI ASCII
     Grid output files.
 
-- `download_emodnet(λ1, λ2, φ1, φ2; outfile, connect_timeout, read_idle_timeout)`
-  - Build a WCS `GetCoverage` request for the EMODnet mean bathymetry layer.
-  - Stream the TIFF response directly to disk and remove partial output files
-    if the download fails.
-
-- `download_emodnet_tiled(λ1, λ2, φ1, φ2; Δλ, Δφ, outfile, workdir)`
+- `download_emodnet(λ1, λ2, φ1, φ2; Δλ, Δφ, outfile, workdir)`
   - Split the requested geographic domain into smaller longitude/latitude
     tiles.
   - Download each tile separately, load them as `Raster` objects, and merge
@@ -106,8 +101,6 @@ This installs the packages listed in `Project.toml`.
 This package is distributed under the MIT License. See the
 [LICENSE](LICENSE) file for details.
 
-The short version: you're free to use, modify, and share it. If it causes
-unexpected results, please don't blame the author.
 
 ## Acknowledgements
 
