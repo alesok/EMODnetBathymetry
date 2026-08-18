@@ -6,9 +6,10 @@ import Rasters
 using Rasters: Raster
 using Printf: @printf
 
-export prepare_bathymetry,
+export prepare_bathymetry, native_cellsize,
     download_emodnet, remove_isolated_water!, smooth_bathymetry!, write_asc
 
+const native_cellsize = 0.00104166667 # 1/16 arc_minute
 """
 Download EMODnet Bathymetry for a rectangular lon/lat box as a tiff file.
 
@@ -297,7 +298,7 @@ function prepare_bathymetry(
     φ1::Real,
     φ2::Real;
     outfile::String = "bathymetry.tif",
-    resolution::Union{Real,Tuple{Real,Real}} = 0.00104166667,
+    resolution::Union{Real,Tuple{Real,Real}} = native_cellsize,
     unit::Symbol = :degree, # or :meter
     h_min::Real = -1.0,
     λ_start::Real = missing,

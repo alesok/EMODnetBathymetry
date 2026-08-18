@@ -6,11 +6,11 @@ prepare_bathymetry(
     17.4784,
     58.7261,
     58.7965;
-    resolution=0.000520835,
+    resolution=(native_cellsize/2, native_cellsize/4), 
     λ_start=17.42,
     φ_start=58.77,
     unit=:degree,
-    outfile="output/tvaren_1of32_arcmin.tif",
+    outfile="output/tvaren_2x1of32_arcmin.tif",
     land_level=NaN,
 )
 
