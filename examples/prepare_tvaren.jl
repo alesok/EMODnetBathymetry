@@ -10,8 +10,8 @@ prepare_bathymetry(
     λ_start=17.42,
     φ_start=58.77,
     unit=:degree,
-    outfile="output/tvaren_2x1of32_arcmin.tif",
-    land_level=NaN,
+    outfile="output/tvaren_2x1of32_arcmin_99.tif",
+    land_level=99.0,
 )
 
 # Tvären area

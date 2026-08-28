@@ -331,7 +331,7 @@ function prepare_bathymetry(
     try
         download_emodnet(λ1, λ2, φ1, φ2; workdir = workdir, outfile = tmpfile)
         Rasters.checkmem!(false)
-        r = Raster(tmpfile; missingval = NaN)
+        r = Raster(tmpfile; missingval = land_level)
 
         kwargs = (res = resolution, method = :bilinear)
         if unit == :meter
@@ -442,6 +442,35 @@ function write_asc(path::String, r::Raster)
         end
     end
     return nothing
+end
+
+function read_asc(path::String)
+     # "ncols", "nrows", "xllcorner", "yllcorner", "cellsize", "nodata_value" for .asc file
+     # "ncols", "nrows", "xllcorner", "yllcorner", "xcellsize", "ycellsize", "nodata_value" for .txt file
+     base, ext = splitext(path)
+     n = ext == ".asc" ? 6 : 7
+     open(path) do f
+          header = Dict{String,Float64}()
+          for i = 1:n
+               line = strip(readline(f))
+               key, val = split(line)
+               header[key] = parse(Float64, val)
+          end
+          ncols = Int(header["ncols"])
+          nrows = Int(header["nrows"])
+          data = zeros(Float64, ncols, nrows)
+          n = 0
+          for line in eachline(f)
+               for strval in split(strip(line))
+                    depth = parse(Float64, strval)
+                    n += 1
+                    i = mod(n - 1, ncols) + 1
+                    j = nrows - div(n - 1, ncols)
+                    data[i, j] = depth
+               end
+          end
+          return header, data
+     end
 end
 
 end
